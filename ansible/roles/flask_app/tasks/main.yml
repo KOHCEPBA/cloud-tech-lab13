@@ -1,0 +1,41 @@
+---
+- name: Install Python, Flask, Gunicorn and Nginx
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-flask
+      - gunicorn
+      - nginx
+    state: present
+    update_cache: true
+    lock_timeout: 180
+    policy_rc_d: 101
+
+- name: Create the application directory
+  ansible.builtin.file:
+    path: /opt/cloudlab
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the application and its configuration
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - src: app.py
+      dest: /opt/cloudlab/app.py
+    - src: cloudlab.service
+      dest: /etc/systemd/system/cloudlab.service
+    - src: cloudlab.nginx.conf
+      dest: /etc/nginx/sites-available/default
+
+- name: Leave Nginx startup to the deployment playbook
+  ansible.builtin.systemd_service:
+    name: nginx.service
+    state: stopped
+    enabled: false

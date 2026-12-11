@@ -1,0 +1,7 @@
+---
+- name: Prepare the Cloud Lab 13 image
+  hosts: all
+  become: true
+
+  roles:
+    - flask_app

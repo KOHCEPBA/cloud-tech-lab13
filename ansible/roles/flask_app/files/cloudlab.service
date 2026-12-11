@@ -1,0 +1,11 @@
+[Unit]
+Description=Cloud Lab 13 Flask application
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/cloudlab
+ExecStart=/usr/bin/gunicorn --bind 127.0.0.1:8000 app:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
