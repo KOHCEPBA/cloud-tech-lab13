@@ -1,0 +1,62 @@
+Первый запуск
+
+{
+  "id": "fd8lnmcful2df77oraah",
+  "name": "cloudlab13-20261211-175127",
+  "status": "READY"
+}
+
+TASK [Verify the boot disk comes from the requested image] *********************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "VM fhmqki03abd0mfss88uj uses source image fd8lnmcful2df77oraah"
+}
+
+TASK [Show the verified HTTP response] *****************************************
+ok: [cloudlab13-app] => {
+    "msg": {
+        "http_status": 200,
+        "page": "<h1>Cloud Lab 13</h1>",
+        "url": "http://51.250.75.242/"
+    }
+}
+
+Проверка после перезагрузки
+
+VM=fhmqki03abd0mfss88uj
+boot_id before=c2a38647-4a28-422a-ac66-2175ff5dac81
+51.250.75.242 | CHANGED => {
+    "changed": true,
+    "elapsed": 29,
+    "rebooted": true
+}
+boot_id after=554dd540-086f-4829-a56e-cae4830aa63a
+cloudlab
+enabled
+active
+nginx
+enabled
+active
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Date: Fri, 11 Dec 2026 17:55:58 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 21
+Connection: keep-alive
+
+<h1>Cloud Lab 13</h1>
+
+Повторный запуск
+
+TASK [Create the VM and its boot disk from the built image if absent] **********
+skipping: [localhost]
+
+PLAY RECAP *********************************************************************
+cloudlab13-app             : ok=4    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+localhost                  : ok=9    changed=0    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+
+{
+  "lab_vm_count": 1,
+  "vm_id": "fhmqki03abd0mfss88uj",
+  "status": "RUNNING"
+}

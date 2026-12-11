@@ -1,0 +1,10 @@
+The configuration is valid.
+==> yandex.cloudlab: Using as source image: fd8n24anq74mi1p5ln3h (name: "ubuntu-24-04-lts-v20261207", family: "ubuntu-2404-lts")
+==> yandex.cloudlab: Provisioning with Ansible...
+==> yandex.cloudlab: TASK [flask_app : Install Python, Flask, Gunicorn and Nginx] *******************
+==> yandex.cloudlab: TASK [flask_app : Create the application directory] ****************************
+==> yandex.cloudlab: TASK [flask_app : Install the application and its configuration] ***************
+==> yandex.cloudlab: TASK [flask_app : Leave Nginx startup to the deployment playbook] **************
+==> yandex.cloudlab: default                    : ok=5    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+==> yandex.cloudlab: Success image create...
+--> yandex.cloudlab: A disk image was created: cloudlab13-20261211-175127 (id: fd8lnmcful2df77oraah) with family name cloudlab13
