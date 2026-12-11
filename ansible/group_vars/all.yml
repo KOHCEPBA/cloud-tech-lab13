@@ -1,0 +1,10 @@
+---
+lab13_profile: default
+lab13_vm_name: cloudlab13-app
+lab13_folder_id: "{{ lookup('ansible.builtin.env', 'PKR_VAR_folder_id') }}"
+lab13_subnet_id: "{{ lookup('ansible.builtin.env', 'PKR_VAR_subnet_id') }}"
+lab13_zone: "{{ lookup('ansible.builtin.env', 'PKR_VAR_zone') | default('ru-central1-a', true) }}"
+lab13_security_group_id: "{{ lookup('ansible.builtin.env', 'LAB13_SECURITY_GROUP_ID') }}"
+lab13_image_id: "{{ lookup('ansible.builtin.env', 'LAB13_IMAGE_ID') }}"
+lab13_ssh_user: rudnick
+lab13_ssh_key_path: "{{ lookup('ansible.builtin.env', 'LAB13_SSH_KEY_PATH') }}"

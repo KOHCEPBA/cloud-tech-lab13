@@ -1,0 +1,150 @@
+---
+- name: Provision the application VM in Yandex Cloud
+  hosts: localhost
+  gather_facts: false
+  vars:
+    yc: [yc, --profile, "{{ lab13_profile }}", --folder-id, "{{ lab13_folder_id }}"]
+
+  tasks:
+    - name: Require the image, network and SSH key settings
+      ansible.builtin.assert:
+        that:
+          - lab13_folder_id | length > 0
+          - lab13_subnet_id | length > 0
+          - lab13_security_group_id | length > 0
+          - lab13_image_id | length > 0
+          - lab13_ssh_key_path | length > 0
+
+    - name: List instances in the selected folder
+      ansible.builtin.command:
+        argv: "{{ yc + ['compute', 'instance', 'list', '--format', 'json'] }}"
+      register: instance_list
+      changed_when: false
+
+    - name: Find the application VM by name
+      ansible.builtin.set_fact:
+        lab13_matches: >-
+          {{ instance_list.stdout | from_json | default([], true)
+             | selectattr('name', 'equalto', lab13_vm_name) | list }}
+
+    - name: Check that the VM name is available or belongs to the lab
+      ansible.builtin.assert:
+        that:
+          - lab13_matches | length <= 1
+          - lab13_matches | length == 0 or lab13_matches[0].get('labels', {}).get('lab') == 'cloudlab13'
+
+    - name: Create the VM and its boot disk from the built image if absent
+      when: lab13_matches | length == 0
+      vars:
+        ssh_public_key: >-
+          {{ lookup('ansible.builtin.file', lab13_ssh_key_path + '.pub').split()[:2] | join(' ') }}
+      ansible.builtin.command:
+        argv: >-
+          {{ yc + [
+            'compute', 'instance', 'create', '--name', lab13_vm_name,
+            '--zone', lab13_zone, '--platform', 'standard-v3',
+            '--cores', '2', '--core-fraction', '20', '--memory', '2',
+            '--labels', 'lab=cloudlab13',
+            '--create-boot-disk', 'type=network-hdd,image-id=' + lab13_image_id + ',auto-delete=true',
+            '--network-interface', 'subnet-id=' + lab13_subnet_id + ',nat-ip-version=ipv4,security-group-ids=' + lab13_security_group_id,
+            '--metadata-from-file', 'user-data=/dev/stdin',
+            '--format', 'json'
+          ] }}
+        stdin: |
+          #cloud-config
+          users:
+            - name: {{ lab13_ssh_user | to_json }}
+              sudo: "ALL=(ALL) NOPASSWD:ALL"
+              lock_passwd: true
+              ssh_authorized_keys:
+                - {{ ssh_public_key | to_json }}
+      register: instance_create
+
+    - name: Select the application VM
+      ansible.builtin.set_fact:
+        lab13_instance: >-
+          {{ lab13_matches[0] if lab13_matches | length > 0
+             else (instance_create.stdout | from_json) }}
+
+    - name: Read the source image of the boot disk
+      ansible.builtin.command:
+        argv: "{{ yc + ['compute', 'disk', 'get', lab13_instance.boot_disk.disk_id, '--format', 'json'] }}"
+      register: boot_disk
+      changed_when: false
+
+    - name: Verify the boot disk comes from the requested image
+      ansible.builtin.assert:
+        that:
+          - (boot_disk.stdout | from_json).source_image_id == lab13_image_id
+        success_msg: "VM {{ lab13_instance.id }} uses source image {{ lab13_image_id }}"
+        fail_msg: "VM {{ lab13_instance.id }} has a boot disk from a different image"
+
+    - name: Start an existing stopped VM
+      ansible.builtin.command:
+        argv: "{{ yc + ['compute', 'instance', 'start', lab13_instance.id] }}"
+      when: lab13_instance.status == 'STOPPED'
+
+    - name: Wait for the VM to reach RUNNING
+      ansible.builtin.command:
+        argv: "{{ yc + ['compute', 'instance', 'get', lab13_instance.id, '--format', 'json'] }}"
+      register: instance_status
+      changed_when: false
+      until: (instance_status.stdout | from_json).status == 'RUNNING'
+      retries: 20
+      delay: 5
+
+    - name: Add the VM to the deployment inventory
+      ansible.builtin.add_host:
+        name: "{{ lab13_vm_name }}"
+        groups: lab13_vms
+        ansible_host: >-
+          {{ (instance_status.stdout | from_json).network_interfaces[0]
+             .primary_v4_address.one_to_one_nat.address }}
+        ansible_user: "{{ lab13_ssh_user }}"
+        ansible_ssh_private_key_file: "{{ lab13_ssh_key_path }}"
+        ansible_ssh_common_args: >-
+          -o IdentitiesOnly=yes
+          -o StrictHostKeyChecking=accept-new
+          -o UserKnownHostsFile={{ (lab13_ssh_key_path + '.known_hosts') | quote }}
+      changed_when: false
+
+- name: Start the services from the image and verify HTTP
+  hosts: lab13_vms
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Wait for SSH and Python on the VM
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Enable and start the preinstalled services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - cloudlab.service
+        - nginx.service
+
+    - name: Check the Flask page through public Nginx
+      ansible.builtin.uri:
+        url: "http://{{ hostvars[inventory_hostname].ansible_host }}/"
+        status_code: 200
+        return_content: true
+        use_proxy: false
+      delegate_to: localhost
+      become: false
+      register: app_response
+      until: >-
+        app_response.status == 200 and
+        '<h1>Cloud Lab 13</h1>' in app_response.content
+      retries: 12
+      delay: 3
+
+    - name: Show the verified HTTP response
+      ansible.builtin.debug:
+        msg:
+          url: "http://{{ ansible_host }}/"
+          http_status: "{{ app_response.status }}"
+          page: "{{ app_response.content }}"
